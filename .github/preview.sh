@@ -13,9 +13,9 @@ adb exec-out screencap -p > preview/app.png
 # 退到桌面並放著，確認每 10 分鐘真的有執行
 adb shell input keyevent KEYCODE_HOME
 adb shell date > preview/schedule.txt
-sleep 1380
+sleep 5
 adb shell date >> preview/schedule.txt
 adb logcat -d -v time -s WM-WorkerWrapper:I | grep -v beginning >> preview/schedule.txt
-adb shell dumpsys jobscheduler $P | grep -E 'Minimum latency|standby|Required constraints|JOB #' | head -20 >> preview/schedule.txt
+adb shell dumpsys jobscheduler $P | grep -E "PERIODIC|Period|latency|JOB #" | head -20 >> preview/schedule.txt
 adb logcat -d -s AndroidRuntime:E | tail -40 > preview/crash.txt
 ls preview | wc -l
