@@ -26,20 +26,18 @@ object WeatherRepository {
     private val mutex = Mutex()
     private var locator: TownLocator? = null
 
-    /** 失敗時保留舊資料，只更新狀態。 */
-    suspend fun refresh(context: Context) = mutex.withLock {
+    /**
+     * 當前資訊每次都更新，預報超過 30 分鐘才更新；[force] 為 true 時全部更新。
+     * 失敗時保留舊資料，只更新狀態。
+     */
+    suspend fun refresh(context: Context, force: Boolean) = mutex.withLock {
         Store.setRefreshing(true)
         try {
-            withContext(Dispatchers.IO) { update(context) }
+            withContext(Dispatchers.IO) { update(context, force) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: CwaException) {
-            val status = when (e.error) {
-                CwaError.BAD_KEY -> Status.BAD_KEY
-                CwaError.NETWORK -> Status.NETWORK
-                CwaError.SERVER, CwaError.FORMAT -> Status.ERROR
-            }
-            Store.finish(status, e.message, System.currentTimeMillis())
+            Store.finish(e.status(), e.message, System.currentTimeMillis())
         } catch (e: Exception) {
             Store.finish(Status.ERROR, "未預期的錯誤（${e.javaClass.simpleName}）", System.currentTimeMillis())
         } finally {
@@ -47,38 +45,70 @@ object WeatherRepository {
         }
     }
 
-    private suspend fun update(context: Context) {
+    private fun CwaException.status() = when (error) {
+        CwaError.BAD_KEY -> Status.BAD_KEY
+        CwaError.NETWORK -> Status.NETWORK
+        CwaError.SERVER, CwaError.FORMAT -> Status.ERROR
+    }
+
+    private suspend fun update(context: Context, force: Boolean) {
         val now = System.currentTimeMillis()
         if (Store.apiKey.isBlank()) return Store.finish(Status.NO_KEY, null, now)
 
         val source = LocationSource(context)
         if (!source.hasForeground()) return Store.finish(Status.NO_PERMISSION, null, now)
-        val (lat, lon) = source.current()?.let { it.latitude to it.longitude }
+        val (lat, lon) = source.current(maxAgeMillis = if (force) 0 else 10 * 60_000L)
+            ?.let { it.latitude to it.longitude }
             ?.also { Store.lastLocation = it }
             ?: Store.lastLocation
             ?: return Store.finish(Status.NO_LOCATION, null, now)
 
         val towns = locator ?: TownLocator(context.assets.open("towns.txt").reader()).also { locator = it }
         val place = towns.find(lat, lon) ?: return Store.finish(Status.OUTSIDE, null, now)
-        Store.finish(Status.OK, null, now, fetch(CwaClient(Store.apiKey), place, lat, lon, now))
+
+        val old = Store.state.value.data?.takeIf { it.place == place }
+        val client = CwaClient(Store.apiKey)
+        var problem: CwaException? = null
+
+        // 預報更新失敗時沿用同一鄉鎮的舊預報，不影響當前資訊。
+        val base = if (!force && old != null && old.forecastFresh(place, now)) old else try {
+            fetchForecast(client, place, old, now)
+        } catch (e: CwaException) {
+            if (old == null || e.error == CwaError.BAD_KEY) throw e
+            problem = e
+            old
+        }
+
+        val townNow = place.code?.let { CwaWebsite.townNow(it, now) }
+        val observed = try {
+            observe(client, lat, lon, WeatherDeriver.nearest(base.forecast.temps, now), now)
+        } catch (e: CwaException) {
+            if (e.error == CwaError.BAD_KEY) throw e
+            problem = e
+            null
+        }
+        if (townNow == null && observed == null && base === old) {
+            throw problem ?: CwaException(CwaError.NETWORK, "無法取得當前資訊")
+        }
+
+        val data = base.copy(
+            townNow = townNow ?: base.townNow,
+            observation = if (observed != null) observed.first else base.observation,
+            observedWeather = if (observed != null) observed.second else base.observedWeather,
+            fetchedAt = now,
+        )
+        Store.finish(problem?.status() ?: Status.OK, problem?.message, now, data)
     }
 
-    private fun fetch(client: CwaClient, place: Place, lat: Double, lon: Double, now: Long): WeatherData {
+    private fun fetchForecast(client: CwaClient, place: Place, old: WeatherData?, now: Long): WeatherData {
         val filter = mapOf("LocationName" to place.town)
         val short = CwaParser.shortForecast(
             client.get(ForecastDatasets.threeDays(place.county), filter), place.town,
         )
         val weekly = CwaParser.weekly(client.get(ForecastDatasets.weekly(place.county), filter), place.town)
-
-        // 觀測失敗時仍可用預報顯示，但授權碼或網路問題要往外回報。
-        val (observation, weather) = try {
-            observe(client, lat, lon, WeatherDeriver.nearest(short.temps, now), now)
-        } catch (e: CwaException) {
-            if (e.error == CwaError.BAD_KEY || e.error == CwaError.NETWORK) throw e
-            null to null
-        }
-        val townNow = place.code?.let { CwaWebsite.townNow(it, now) }
-        return WeatherData(place, short, weekly, observation, weather, now, townNow)
+        return WeatherData(
+            place, short, weekly, old?.observation, old?.observedWeather, now, old?.townNow, forecastAt = now,
+        )
     }
 
     private fun observe(

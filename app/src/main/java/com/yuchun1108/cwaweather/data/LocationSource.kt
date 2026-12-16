@@ -20,17 +20,24 @@ class LocationSource(private val context: Context) {
     fun hasBackground() = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
 
     @SuppressLint("MissingPermission")
-    suspend fun current(): Location? {
+    /** 系統會限制背景定位的頻率，所以 [maxAgeMillis] 內的位置直接沿用，也比較省電。 */
+    suspend fun current(maxAgeMillis: Long): Location? {
         if (!hasForeground()) return null
+        if (maxAgeMillis > 0) {
+            lastKnown()?.takeIf { System.currentTimeMillis() - it.time in 0..maxAgeMillis }?.let { return it }
+        }
         val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .filter { manager.hasProvider(it) && manager.isProviderEnabled(it) }
         for (provider in providers) {
             request(provider)?.let { return it }
         }
-        return runCatching {
-            manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
-        }.getOrNull()
+        return lastKnown()
     }
+
+    @SuppressLint("MissingPermission")
+    private fun lastKnown(): Location? = runCatching {
+        manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
+    }.getOrNull()
 
     @SuppressLint("MissingPermission")
     private suspend fun request(provider: String): Location? = withTimeoutOrNull(15_000) {

@@ -57,9 +57,20 @@ data class WeatherData(
     val periods: List<Period>,
     val observation: Observation?,
     val observedWeather: String?,
+    /** 當前資訊的更新時間。 */
     val fetchedAt: Long,
     val townNow: TownNow? = null,
-)
+    /** 預報的更新時間。1.0.3 以前存的資料沒有這個欄位。 */
+    val forecastAt: Long? = null,
+) {
+    /** 預報每 30 分鐘更新；換了鄉鎮要立刻更新。扣 2 分鐘是因為排程不會剛好準時。 */
+    fun forecastFresh(at: Place, now: Long): Boolean =
+        place == at && forecastAt != null && now - forecastAt in 0 until FORECAST_INTERVAL - 2 * 60_000L
+
+    companion object {
+        const val FORECAST_INTERVAL = 30 * 60_000L
+    }
+}
 
 enum class WeatherKind(val label: String) {
     CLEAR("晴"),
