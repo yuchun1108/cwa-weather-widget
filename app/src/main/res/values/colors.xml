@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wx_sun">#D98200</color>
+    <color name="wx_moon">#8A7A3C</color>
+    <color name="wx_cloud">#7D93A8</color>
+    <color name="wx_cloud_dark">#5F7488</color>
+    <color name="wx_rain">#17599F</color>
+    <color name="ic_background">#17599F</color>
+</resources>

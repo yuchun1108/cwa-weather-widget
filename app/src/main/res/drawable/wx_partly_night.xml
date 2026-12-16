@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="@color/wx_moon" android:pathData="M20.6,9.2A5.2,5.2 0,1 1,14.2 2.8A4.2,4.2 0,0 0,20.6 9.2Z" />
+    <path android:fillColor="@color/wx_cloud" android:pathData="M7,19a4.5,4.5 0,0 1,-0.6 -8.96A6,6 0,0 1,17.9 11A4,4 0,0 1,17.5 19Z" />
+</vector>

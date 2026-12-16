@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">氣象小工具</string>
+    <string name="widget_description">目前位置的天氣與未來幾天預報（資料來源：中央氣象署）</string>
+</resources>

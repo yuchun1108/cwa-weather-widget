@@ -1,0 +1,90 @@
+package com.yuchun1108.cwaweather.core
+
+/** 時間一律是 epoch 毫秒，方便直接用 Gson 存檔。 */
+data class Place(val county: String, val town: String)
+
+data class TempPoint(val time: Long, val value: Double)
+
+data class PopSlot(val start: Long, val end: Long, val percent: Int)
+
+data class WeatherSlot(val start: Long, val end: Long, val text: String)
+
+/** 一週預報的 12 小時時段。pop 在 3 天以後沒有資料，為 null。 */
+data class Period(
+    val start: Long,
+    val end: Long,
+    val max: Int?,
+    val min: Int?,
+    val pop: Int?,
+    val weather: String?,
+)
+
+data class Station(val id: String, val lat: Double, val lon: Double, val hasWeather: Boolean)
+
+data class Observation(
+    val stationId: String,
+    val time: Long,
+    val temp: Double?,
+    val high: Double?,
+    val low: Double?,
+    val weather: String?,
+)
+
+data class ShortForecast(
+    val temps: List<TempPoint>,
+    val apparents: List<TempPoint>,
+    val pops: List<PopSlot>,
+    val weathers: List<WeatherSlot>,
+)
+
+/** 一次更新取得的全部原始資料。畫面內容由 [WeatherDeriver] 依「現在」推算，離線時也能往後推進。 */
+data class WeatherData(
+    val place: Place,
+    val forecast: ShortForecast,
+    val periods: List<Period>,
+    val observation: Observation?,
+    val observedWeather: String?,
+    val fetchedAt: Long,
+)
+
+enum class WeatherKind(val label: String) {
+    CLEAR("晴"),
+    PARTLY("多雲時晴"),
+    CLOUDY("多雲"),
+    OVERCAST("陰"),
+    RAIN("有雨"),
+    THUNDER("雷雨"),
+    SNOW("下雪"),
+    FOG("有霧");
+
+    companion object {
+        fun of(text: String?): WeatherKind = when {
+            text == null -> CLOUDY
+            '雷' in text -> THUNDER
+            '雪' in text || '冰' in text -> SNOW
+            '雨' in text -> RAIN
+            '霧' in text -> FOG
+            '晴' in text && '雲' in text -> PARTLY
+            '晴' in text -> CLEAR
+            '陰' in text -> OVERCAST
+            '雲' in text -> CLOUDY
+            '靄' in text || '霾' in text || '塵' in text -> FOG
+            else -> CLOUDY
+        }
+    }
+}
+
+data class DayView(val weekday: String, val kind: WeatherKind, val high: Int?, val low: Int?, val pop: Int?)
+
+data class WeatherView(
+    val place: Place,
+    val weather: String,
+    val kind: WeatherKind,
+    val night: Boolean,
+    val temp: Int?,
+    val apparent: Int?,
+    val pop: Int?,
+    val high: Int?,
+    val low: Int?,
+    val days: List<DayView>,
+)

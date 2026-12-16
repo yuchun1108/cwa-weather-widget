@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wx_sun">#FFC24D</color>
+    <color name="wx_moon">#F3E3A1</color>
+    <color name="wx_cloud">#A9BCCD</color>
+    <color name="wx_cloud_dark">#8499AB</color>
+    <color name="wx_rain">#93C5F7</color>
+</resources>
