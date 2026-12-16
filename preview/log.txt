@@ -1,0 +1,8 @@
+
+com.yuchun1108.cwaweather.widget.WidgetRenderTest:.
+
+Time: 12.834
+
+OK (1 test)
+
+
