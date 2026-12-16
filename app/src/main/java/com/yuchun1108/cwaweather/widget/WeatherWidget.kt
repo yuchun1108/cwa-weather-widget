@@ -180,8 +180,12 @@ private class Note(val long: String, val short: String) {
         private val dated = DateTimeFormatter.ofPattern("M/d HH:mm")
 
         fun of(state: AppState, now: Long): Note? {
-            val fetched = state.data?.fetchedAt ?: return null
-            val old = now - fetched > 90 * 60_000L
+            val data = state.data ?: return null
+            // 當前資訊超過 90 分鐘，或預報超過 6 小時沒更新，都要標示。
+            val forecastAt = data.forecastAt ?: data.fetchedAt
+            val oldForecast = now - forecastAt > 6 * 3_600_000L
+            val fetched = if (oldForecast) forecastAt else data.fetchedAt
+            val old = oldForecast || now - fetched > 90 * 60_000L
             if (!old && state.status in setOf(Status.OK, Status.NETWORK, Status.ERROR)) return null
             if (state.status !in setOf(Status.OK, Status.NETWORK, Status.ERROR)) {
                 return Note(state.status.label, state.status.shortLabel)
