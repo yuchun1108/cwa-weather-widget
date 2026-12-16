@@ -1,8 +1,9 @@
 
+com.yuchun1108.cwaweather.widget.LiveWebsiteTest:.
 com.yuchun1108.cwaweather.widget.WidgetRenderTest:.
 
-Time: 16.56
+Time: 20.794
 
-OK (1 test)
+OK (2 tests)
 
 
