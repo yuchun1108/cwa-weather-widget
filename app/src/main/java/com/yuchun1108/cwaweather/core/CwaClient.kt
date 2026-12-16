@@ -56,6 +56,26 @@ class CwaClient(private val apiKey: String) {
     }
 }
 
+/**
+ * 氣象署網站各縣市的鄉鎮即時資料，與網站上看到的數字相同。
+ * 這不是正式的開放資料 API，隨時可能改版，所以任何失敗都只回傳 null。
+ */
+object CwaWebsite {
+    fun townNow(code: String, now: Long): TownNow? = runCatching {
+        val county = if (code.startsWith("6")) code.take(2) else code.take(5)
+        val c = URL("https://www.cwa.gov.tw/Data/js/GT/TableData_GT_T_$county.js?T=${now / 60_000}")
+            .openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 10_000
+            if (c.responseCode != 200) return@runCatching null
+            CwaParser.townNow(c.inputStream.bufferedReader().use { it.readText() }, code, now)
+        } finally {
+            c.disconnect()
+        }
+    }.getOrNull()
+}
+
 /** 各縣市「鄉鎮天氣預報」資料集。未來 1 週的編號是未來 3 天的編號加 2。 */
 object ForecastDatasets {
     private val threeDays = mapOf(

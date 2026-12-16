@@ -58,13 +58,13 @@ class TownLocator(reader: Reader) {
         rings.minOf { r -> (r.indices step 2).minOf { i -> hypot(r[i] - x, r[i + 1] - y) } }
 
     private fun parse(line: String): Town {
-        val (county, town, shape) = line.split('|')
+        val (county, town, code, shape) = line.split('|')
         val rings = shape.split(';').map { text ->
             val a = text.split(',').map(String::toInt).toIntArray()
             for (i in 2 until a.size) a[i] += a[i - 2]
             a
         }
-        return Town(Place(county, town), rings)
+        return Town(Place(county, town, code), rings)
     }
 
     private companion object {
