@@ -121,7 +121,8 @@ private fun StatusCard(state: AppState, onRefresh: () -> Unit) {
         val data = state.data
         if (data != null) {
             val view = WeatherDeriver.derive(data, System.currentTimeMillis())
-            Text("${view.place.county}${view.place.town}　${view.weather}　${view.temp ?: "—"}°C")
+            Text("${view.place.county}${view.place.town}　${view.weather}　${view.temp ?: "—"}°C（體感 ${view.apparent ?: "—"}°C）")
+            Text("溫度來源：${view.source.label}", style = MaterialTheme.typography.bodyMedium)
             Text(
                 "資料時間：${Instant.ofEpochMilli(data.fetchedAt).atZone(TAIPEI).format(format)}",
                 style = MaterialTheme.typography.bodyMedium,

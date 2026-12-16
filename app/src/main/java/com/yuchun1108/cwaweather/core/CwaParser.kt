@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -73,8 +74,26 @@ object CwaParser {
                 high = extreme?.obj("DailyHigh")?.obj("TemperatureInfo")?.number("AirTemperature"),
                 low = extreme?.obj("DailyLow")?.obj("TemperatureInfo")?.number("AirTemperature"),
                 weather = e.text("Weather"),
+                humidity = e.number("RelativeHumidity")?.takeIf { it in 1.0..100.0 },
+                wind = e.number("WindSpeed")?.takeIf { it >= 0 },
             )
         }
+
+    private val townTime = Regex("""GT_Time\s*=\s*\{\s*'C'\s*:\s*'(\d+)/(\d+)\D.*?(\d{1,2}):(\d{2})'""")
+
+    /** 解析氣象署網站的 TableData_GT_T_*.js。格式不符時回傳 null，由其他來源接手。 */
+    fun townNow(js: String, code: String, now: Long): TownNow? = runCatching {
+        val (month, day, hour, minute) = townTime.find(js)!!.destructured
+        val row = Regex("'$code'\\s*:\\s*\\{([^}]*)\\}").find(js)!!.groupValues[1]
+        fun value(key: String) = Regex("'$key'\\s*:\\s*'(-?\\d+(?:\\.\\d+)?)'").find(row)!!.groupValues[1].toDouble()
+        // 檔案裡沒有年份；跨年時 1/1 讀到 12/31 的資料要算成去年。
+        val year = Instant.ofEpochMilli(now).atZone(TAIPEI).year
+        val time = listOf(year, year - 1)
+            .map { LocalDateTime.of(it, month.toInt(), day.toInt(), hour.toInt(), minute.toInt()) }
+            .map { it.atZone(TAIPEI).toInstant().toEpochMilli() }
+            .first { it <= now + HOUR }
+        TownNow(time, value("C_T"), value("C_AT")).takeIf { it.temp > -50 && it.apparent > -50 }
+    }.getOrNull()
 
     fun time(text: String): Long =
         runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }

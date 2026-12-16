@@ -5,6 +5,7 @@ import com.yuchun1108.cwaweather.core.CwaClient
 import com.yuchun1108.cwaweather.core.CwaError
 import com.yuchun1108.cwaweather.core.CwaException
 import com.yuchun1108.cwaweather.core.CwaParser
+import com.yuchun1108.cwaweather.core.CwaWebsite
 import com.yuchun1108.cwaweather.core.ForecastDatasets
 import com.yuchun1108.cwaweather.core.Observation
 import com.yuchun1108.cwaweather.core.Place
@@ -76,7 +77,8 @@ object WeatherRepository {
             if (e.error == CwaError.BAD_KEY || e.error == CwaError.NETWORK) throw e
             null to null
         }
-        return WeatherData(place, short, weekly, observation, weather, now)
+        val townNow = place.code?.let { CwaWebsite.townNow(it, now) }
+        return WeatherData(place, short, weekly, observation, weather, now, townNow)
     }
 
     private fun observe(

@@ -2,12 +2,17 @@
 
 用法: python3 tools/build_towns.py towns-10t.json app/src/main/assets/towns.txt
 
-每行: 縣市|鄉鎮|環;環;...   環: x0,y0,dx,dy,...  (單位 1e-4 度, 第一點絕對值, 其後為差值)
+每行: 縣市|鄉鎮|氣象署網站的鄉鎮代碼|環;環;...   環: x0,y0,dx,dy,...  (單位 1e-4 度, 第一點絕對值, 其後為差值)
 """
 import json
 import sys
 
 SCALE = 10000
+
+
+def town_id(code):
+    """內政部 8 碼 -> 氣象署網站 7 碼。直轄市 63000020 -> 6300200，其他 10002010 -> 1000201。"""
+    return code[:2] + "0" + code[5:7] + "00" if code.startswith("6") else code[:7]
 
 
 def main(src, dst):
@@ -52,7 +57,7 @@ def main(src, dst):
             out.append(",".join(map(str, vals)))
         p = g["properties"]
         fix = lambda s: s.replace("台", "臺")
-        lines.append(f"{fix(p['COUNTYNAME'])}|{fix(p['TOWNNAME'])}|{';'.join(out)}")
+        lines.append(f"{fix(p['COUNTYNAME'])}|{fix(p['TOWNNAME'])}|{town_id(p['TOWNCODE'])}|{';'.join(out)}")
     lines.sort()
     open(dst, "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print(len(lines), "towns")

@@ -1,7 +1,8 @@
 package com.yuchun1108.cwaweather.core
 
 /** 時間一律是 epoch 毫秒，方便直接用 Gson 存檔。 */
-data class Place(val county: String, val town: String)
+/** [code] 是氣象署網站的 7 碼鄉鎮代碼，例如信義區 6300200。 */
+data class Place(val county: String, val town: String, val code: String? = null)
 
 data class TempPoint(val time: Long, val value: Double)
 
@@ -28,7 +29,19 @@ data class Observation(
     val high: Double?,
     val low: Double?,
     val weather: String?,
+    val humidity: Double? = null,
+    val wind: Double? = null,
 )
+
+/** 氣象署網站「鄉鎮預報」頁顯示的目前溫度與體感溫度。 */
+data class TownNow(val time: Long, val temp: Double, val apparent: Double)
+
+/** 目前的實際與體感溫度一律成對取自同一個來源，避免高低關係顛倒。 */
+enum class CurrentSource(val label: String) {
+    WEBSITE("氣象署網站鄉鎮即時資料"),
+    STATION("鄰近測站觀測"),
+    FORECAST("鄉鎮預報"),
+}
 
 data class ShortForecast(
     val temps: List<TempPoint>,
@@ -45,6 +58,7 @@ data class WeatherData(
     val observation: Observation?,
     val observedWeather: String?,
     val fetchedAt: Long,
+    val townNow: TownNow? = null,
 )
 
 enum class WeatherKind(val label: String) {
@@ -87,4 +101,5 @@ data class WeatherView(
     val high: Int?,
     val low: Int?,
     val days: List<DayView>,
+    val source: CurrentSource,
 )
