@@ -1,7 +1,7 @@
 
 com.yuchun1108.cwaweather.widget.WidgetRenderTest:.
 
-Time: 12.834
+Time: 16.56
 
 OK (1 test)
 
