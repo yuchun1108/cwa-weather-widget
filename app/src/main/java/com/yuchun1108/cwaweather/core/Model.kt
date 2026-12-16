@@ -63,9 +63,9 @@ data class WeatherData(
     /** 預報的更新時間。1.0.3 以前存的資料沒有這個欄位。 */
     val forecastAt: Long? = null,
 ) {
-    /** 預報每 30 分鐘更新；換了鄉鎮要立刻更新。扣 2 分鐘是因為排程不會剛好準時。 */
+    /** 預報每 30 分鐘更新；換了鄉鎮要立刻更新。扣 5 分鐘是因為每 15 分鐘的排程不會剛好準時。 */
     fun forecastFresh(at: Place, now: Long): Boolean =
-        place == at && forecastAt != null && now - forecastAt in 0 until FORECAST_INTERVAL - 2 * 60_000L
+        place == at && forecastAt != null && now - forecastAt in 0 until FORECAST_INTERVAL - 5 * 60_000L
 
     companion object {
         const val FORECAST_INTERVAL = 30 * 60_000L
