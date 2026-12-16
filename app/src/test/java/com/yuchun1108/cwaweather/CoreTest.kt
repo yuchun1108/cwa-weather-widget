@@ -197,13 +197,13 @@ var GT = {
         assertEquals(368, locator.places.map { it.code }.toSet().size)
     }
 
-    @Test fun forecastRefreshesEveryThirdTick() {
+    @Test fun forecastRefreshesEverySecondRun() {
         val d = data().copy(forecastAt = now)
         val here = d.place
         fun fresh(minutes: Long) = d.forecastFresh(here, now + minutes * 60_000)
-        assertTrue(fresh(10))
+        assertTrue(fresh(15))
         assertTrue(fresh(20))
-        assertFalse("排程略早也算到期", fresh(29))
+        assertFalse("排程略早也算到期", fresh(26))
         assertFalse(fresh(30))
         assertFalse("換鄉鎮立即更新", d.forecastFresh(Place("臺北市", "信義區"), now + 60_000))
         assertFalse("舊版資料沒有預報時間", data().forecastFresh(here, now))
