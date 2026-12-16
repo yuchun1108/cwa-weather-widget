@@ -153,7 +153,7 @@ internal fun WidgetContent(state: AppState, now: Long) {
                     Days(view.days.take(3), 12, 22, s, GlanceModifier.defaultWeight())
                 }
                 Layout.S4X1 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Compact(view, note, s, GlanceModifier.width(s.dp(146)))
+                    Compact(view, note, s, GlanceModifier.width(s.dp(162)))
                     VerticalLine(s, 10)
                     Days(view.days.take(3), 12, 22, s, GlanceModifier.defaultWeight())
                 }
