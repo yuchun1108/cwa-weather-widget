@@ -28,22 +28,32 @@ object WeatherRepository {
 
     /**
      * 當前資訊每次都更新，預報超過 30 分鐘才更新；[force] 為 true 時全部更新。
-     * 失敗時保留舊資料，只更新狀態。
+     * 失敗時保留舊資料，只更新狀態。[quietNetworkError] 為 true 時，連線失敗也不改狀態，
+     * 留給呼叫端稍後重試，避免短暫斷線就讓小工具顯示「離線」。回傳這次的結果。
      */
-    suspend fun refresh(context: Context, force: Boolean) = mutex.withLock {
-        Store.setRefreshing(true)
-        try {
-            withContext(Dispatchers.IO) { update(context, force) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: CwaException) {
-            Store.finish(e.status(), e.message, System.currentTimeMillis())
-        } catch (e: Exception) {
-            Store.finish(Status.ERROR, "未預期的錯誤（${e.javaClass.simpleName}）", System.currentTimeMillis())
-        } finally {
-            Store.setRefreshing(false)
+    suspend fun refresh(context: Context, force: Boolean, quietNetworkError: Boolean = false): Status =
+        mutex.withLock {
+            Store.setRefreshing(true)
+            val now = System.currentTimeMillis()
+            val (status, detail, data) = try {
+                withContext(Dispatchers.IO) { update(context, force, now) }
+            } catch (e: CancellationException) {
+                Store.setRefreshing(false)
+                throw e
+            } catch (e: CwaException) {
+                Outcome(e.status(), e.message)
+            } catch (e: Exception) {
+                Outcome(Status.ERROR, "未預期的錯誤（${e.javaClass.simpleName}）")
+            }
+            if (status == Status.NETWORK && quietNetworkError) {
+                Store.keep(data)
+            } else {
+                Store.finish(status, detail, now, data)
+            }
+            status
         }
-    }
+
+    private data class Outcome(val status: Status, val detail: String? = null, val data: WeatherData? = null)
 
     private fun CwaException.status() = when (error) {
         CwaError.BAD_KEY -> Status.BAD_KEY
@@ -51,20 +61,19 @@ object WeatherRepository {
         CwaError.SERVER, CwaError.FORMAT -> Status.ERROR
     }
 
-    private suspend fun update(context: Context, force: Boolean) {
-        val now = System.currentTimeMillis()
-        if (Store.apiKey.isBlank()) return Store.finish(Status.NO_KEY, null, now)
+    private suspend fun update(context: Context, force: Boolean, now: Long): Outcome {
+        if (Store.apiKey.isBlank()) return Outcome(Status.NO_KEY)
 
         val source = LocationSource(context)
-        if (!source.hasForeground()) return Store.finish(Status.NO_PERMISSION, null, now)
+        if (!source.hasForeground()) return Outcome(Status.NO_PERMISSION)
         val (lat, lon) = source.current(maxAgeMillis = if (force) 0 else 10 * 60_000L)
             ?.let { it.latitude to it.longitude }
             ?.also { Store.lastLocation = it }
             ?: Store.lastLocation
-            ?: return Store.finish(Status.NO_LOCATION, null, now)
+            ?: return Outcome(Status.NO_LOCATION)
 
         val towns = locator ?: TownLocator(context.assets.open("towns.txt").reader()).also { locator = it }
-        val place = towns.find(lat, lon) ?: return Store.finish(Status.OUTSIDE, null, now)
+        val place = towns.find(lat, lon) ?: return Outcome(Status.OUTSIDE)
 
         val old = Store.state.value.data?.takeIf { it.place == place }
         val client = CwaClient(Store.apiKey)
@@ -97,7 +106,7 @@ object WeatherRepository {
             observedWeather = if (observed != null) observed.second else base.observedWeather,
             fetchedAt = now,
         )
-        Store.finish(problem?.status() ?: Status.OK, problem?.message, now, data)
+        return Outcome(problem?.status() ?: Status.OK, problem?.message, data)
     }
 
     private fun fetchForecast(client: CwaClient, place: Place, old: WeatherData?, now: Long): WeatherData {

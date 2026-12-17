@@ -18,7 +18,7 @@ enum class Status(val label: String, val shortLabel: String, val hint: String) {
     NO_PERMISSION("沒有位置權限", "無權限", "點一下，允許取得位置"),
     NO_LOCATION("無法取得位置", "無定位", "無法取得位置，請開啟定位"),
     OUTSIDE("不在服務範圍", "範圍外", "目前位置不在臺灣，沒有資料"),
-    NETWORK("離線", "離線", "無法連線，稍後會自動重試"),
+    NETWORK("離線", "離線", "無法連線，網路恢復後會自動更新"),
     ERROR("更新失敗", "更新失敗", "資料讀取失敗，點一下查看原因"),
 }
 
@@ -82,6 +82,12 @@ object Store {
             putString("detail", detail)
             putLong("lastAttempt", now)
         }.apply()
+    }
+
+    /** 只存新資料，狀態與說明維持原樣；背景更新正在安靜重試時使用。 */
+    fun keep(data: WeatherData?) {
+        mutable.update { it.copy(data = data ?: it.data, refreshing = false) }
+        if (data != null) prefs.edit().putString("data", gson.toJson(data)).apply()
     }
 
     private fun <T> read(key: String, type: TypeToken<T>): T? =
