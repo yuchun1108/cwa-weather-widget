@@ -16,6 +16,6 @@ adb shell date > preview/schedule.txt
 sleep 5
 adb shell date >> preview/schedule.txt
 adb logcat -d -v time -s WM-WorkerWrapper:I | grep -v beginning >> preview/schedule.txt
-adb shell dumpsys jobscheduler $P | grep -E "PERIODIC|Period|latency|JOB #" | head -20 >> preview/schedule.txt
+adb shell dumpsys jobscheduler $P | grep -E "PERIODIC|Period|latency|JOB #|Required constraints|CONNECTIVITY" | head -30 >> preview/schedule.txt
 adb logcat -d -s AndroidRuntime:E | tail -40 > preview/crash.txt
 ls preview | wc -l
